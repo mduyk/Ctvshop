@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHOP 2</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body { background: #000; color: #fff; font-family: sans-serif; text-align: center; }
+        .box { padding: 25px; max-width: 380px; margin: 60px auto; background: #0a0a0a; border-radius: 20px; border: 1px solid #1a1a1a; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        input { width: 100%; padding: 14px; margin: 12px 0; border-radius: 10px; background: #151515; color: #fff; border: 1px solid #222; box-sizing: border-box; outline: none; }
+        button { width: 100%; padding: 14px; border-radius: 10px; border: none; font-weight: bold; background: #ffcc00; cursor: pointer; color: #000; transition: 0.3s; }
+        button:active { transform: scale(0.98); }
+        .info-card { background: #111; padding: 15px; border-radius: 12px; border-left: 4px solid #ffcc00; text-align: left; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div id="auth" class="box">
+        <h2 style="color:#ffcc00; letter-spacing: 2px;">AUTHENTICATION</h2>
+        <input type="text" id="u" placeholder="Tài khoản">
+        <input type="password" id="p" placeholder="Mật khẩu">
+        <button onclick="login()">ĐĂNG NHẬP HỆ THỐNG</button>
+    </div>
+
+    <div id="main" class="box" style="display:none;">
+        <div class="info-card">
+            <div id="info"></div>
+        </div>
+        <button style="margin-top:10px; background:#00ff88" onclick="buy('tuan', 10000)">GÓI TUẦN (10.000đ)</button>
+        <button style="margin-top:12px; background:#00f2ff" onclick="buy('thang', 30000)">GÓI THÁNG (30.000đ)</button>
+    </div>
+
+<script>
+    const config = { apiKey: "AIzaSyBk6R1TDZeAxh37JQLgL_6Wl0v8m8Sg0", databaseURL: "https://shopctv-61f96-default-rtdb.asia-southeast1.firebasedatabase.app/" };
+    firebase.initializeApp(config); const db = firebase.database();
+    
+    db.ref('system/shop2').on('value', s => { if(s.val()==='Offline') document.body.innerHTML="<h1 style='margin-top:100px'>HỆ THỐNG BẢO TRÌ</h1>"; });
+
+    function login(){
+        const u = document.getElementById('u').value.trim().toLowerCase();
+        const p = document.getElementById('p').value.trim();
+        if(!u || !p) return;
+
+        db.ref('users_shop2/'+u).once('value', s=>{
+            const d = s.val();
+            if(d && d.password === p){
+                window.curU = u;
+                document.getElementById('auth').style.display = 'none';
+                document.getElementById('main').style.display = 'block';
+                db.ref('users_shop2/'+u+'/balance').on('value', b => {
+                    document.getElementById('info').innerHTML = `<b>User:</b> ${u}<br><b>Số dư:</b> ${Number(b.val()||0).toLocaleString()}đ`;
+                });
+            } else {
+                alert("Đăng nhập thất bại! Vui lòng kiểm tra lại.");
+            }
+        });
+    }
+
+    function buy(pkg, pr){
+        db.ref('users_shop2/'+window.curU).once('value', s=>{
+            const u = s.val();
+            if(u.status === 'Banned') return alert("Tài khoản bị cấm!");
+            if(u.balance < pr) return alert("Không đủ số dư!");
+            
+            db.ref('keys/shop2/'+pkg).limitToFirst(1).once('value', k=>{
+                if(!k.val()) return alert("Hết hàng!");
+                const id = Object.keys(k.val())[0], kv = k.val()[id];
+                db.ref().update({
+                    ['users_shop2/'+window.curU+'/balance']: u.balance - pr,
+                    ['keys/shop2/'+pkg+'/'+id]: null
+                }).then(() => alert("Giao dịch thành công!\nKey: " + kv));
+            });
+        });
+    }
+</script>
+</body>
+</html>
